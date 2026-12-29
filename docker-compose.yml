@@ -1,0 +1,49 @@
+services:
+  app-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dlite_app
+      POSTGRES_PASSWORD: dlite_app_password
+      POSTGRES_DB: dlite_app
+    ports:
+      - "5433:5432"
+    volumes:
+      - app_db_data:/var/lib/postgresql/data
+
+  analytics-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dlite_admin
+      POSTGRES_PASSWORD: dlite_admin_password
+      POSTGRES_DB: dlite_analytics
+    ports:
+      - "5434:5432"
+    volumes:
+      - analytics_db_data:/var/lib/postgresql/data
+      - ./database/seed/postgres_init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.example
+    environment:
+      APP_DATABASE_URL: postgresql://dlite_app:dlite_app_password@app-db:5432/dlite_app
+      ANALYTICS_DATABASE_URL: postgresql://dlite_ro:dlite_ro_password@analytics-db:5432/dlite_analytics
+    depends_on:
+      - app-db
+      - analytics-db
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000
+    depends_on:
+      - backend
+
+volumes:
+  app_db_data:
+  analytics_db_data:
